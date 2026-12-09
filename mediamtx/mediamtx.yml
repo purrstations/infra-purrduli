@@ -1,4 +1,5 @@
-logLevel: debug
+# info (bukan debug): debug mencatat detail tiap sesi penonton di log produksi.
+logLevel: info
 
 # Default mediamtx (10s) LEBIH PENDEK dari reconnect window device (firmware)
 # STREAM_RECONNECT_WINDOW_MS) & h264-ingest-server (RECONNECT_WINDOW_MS), yang
@@ -37,15 +38,17 @@ authInternalUsers:
   # config mediamtx. IP-based auth sidestep masalah itu karena gak perlu
   # challenge-response sama sekali. Tetap aman: 172.16.0.0/12 cuma
   # reachable dari dalam docker bridge network host ini, bukan internet.
+  # PERHATIAN: nginx juga ada di jaringan ini dan meneruskan request internet
+  # (stream.purrduli.tech) dari IP 172.x. Karena itu nginx HANYA meneruskan
+  # endpoint baca (HLS + /whep/<code>/whep); jangan pernah proxy /whip atau
+  # /publish ke mediamtx. Lihat nginx.conf location /whep/.
   - user: any
     ips: ["172.16.0.0/12", "127.0.0.1"]
     permissions:
       - action: publish
       - action: read        # penonton HLS masuk lewat nginx (IP 172.x) — wajib read di sini
       - action: playback
-      - action: api
-      - action: metrics
-      - action: pprof
+      - action: api         # backend membaca status path (GET /v3/paths/get/...)
 
   # Publik boleh nonton stream (WebRTC page) tanpa login sama sekali.
   - user: any
