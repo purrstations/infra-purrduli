@@ -13,6 +13,16 @@
 
 const http = require('http');
 const { spawn } = require('child_process');
+const crypto = require('crypto');
+
+// Bandingkan token dalam waktu konstan (hash dulu supaya panjang selalu sama),
+// supaya token tidak bisa ditebak per karakter lewat selisih waktu respons.
+function tokenMatches(received, expected) {
+  if (typeof received !== 'string' || !expected) return false;
+  const a = crypto.createHash('sha256').update(received).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+}
 
 const PORT                = parseInt(process.env.INGEST_PORT || '8080', 10);
 const MEDIAMTX_HOST       = process.env.MEDIAMTX_HOST || '127.0.0.1';
@@ -138,7 +148,7 @@ function startFfmpeg(deviceId) {
   return proc;
 }
 
-module.exports = { ffmpegArgs, startFfmpeg };
+module.exports = { ffmpegArgs, startFfmpeg, tokenMatches };
 
 const server = http.createServer((req, res) => {
   const match = DEVICE_ID_RE.exec(req.url);
@@ -148,9 +158,9 @@ const server = http.createServer((req, res) => {
   }
   const deviceId = match[1];
   const recvTok = req.headers['x-ingest-token'];
-  if (!DISABLE_AUTH && recvTok !== INGEST_TOKEN) {
+  if (!DISABLE_AUTH && !tokenMatches(recvTok, INGEST_TOKEN)) {
     // Length-only diag (no secret in logs) to confirm token mismatch at runtime.
-    console.error(`[ingest] token mismatch for ${deviceId}: recv_len=${String(recvTok || '').length} expected_len=${String(INGEST_TOKEN || '').length}`);
+    console.error(`[ingest] token mismatch for ${deviceId}: recv_len=${String(recvTok || '').length}`);
     res.writeHead(401).end('unauthorized');
     return;
   }
