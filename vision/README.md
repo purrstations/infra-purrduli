@@ -28,6 +28,7 @@ jaringan docker.
 |---|---|---|
 | `VISION_TOKEN` | kosong | wajib, sama dengan backend |
 | `VISION_CONF` | 0.45 | ambang keyakinan kelas kucing |
+| `VISION_ROTATE` | -90 | rotasi frame sebelum YOLO (sama dengan web), 0 kalau kamera tegak |
 | `VISION_CROP_KEEP_DAYS` | 60 | umur crop sebelum dihapus |
 | `MAX_CONCURRENT_WATCHES` | 2 | feeder yang diamati bersamaan |
 

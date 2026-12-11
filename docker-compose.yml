@@ -241,6 +241,7 @@ services:
       RTSP_BASE: rtsp://mediamtx:8554
       VISION_TOKEN: ${VISION_TOKEN:-}
       VISION_CONF: ${VISION_CONF:-0.45}
+      VISION_ROTATE: ${VISION_ROTATE:--90}   # sama dengan rotasi CSS web; 0 kalau kamera tegak
       CROP_KEEP_DAYS: ${VISION_CROP_KEEP_DAYS:-60}
     volumes:
       - vision_crops:/data/crops
