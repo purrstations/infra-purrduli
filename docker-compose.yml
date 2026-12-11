@@ -227,6 +227,33 @@ services:
     networks:
       - internal
 
+  # Deteksi kucing (YOLO11n, CPU). Aktif hanya kalau backend VISION_ENABLED=true:
+  # backend publish Redis vision:watch saat sensor IR/penonton pertama, vision membaca
+  # rtsp://mediamtx:8554/feeder-N sebentar (~1 fps) lalu POST hasil ke backend.
+  # Dibatasi 1 CPU + 1 GB supaya stream & API tetap lega di VPS 2 vCPU.
+  # Crop kucing (dataset tahap 2) di volume vision_crops, dihapus otomatis > CROP_KEEP_DAYS.
+  vision:
+    build: ./vision
+    restart: unless-stopped
+    environment:
+      REDIS_URL: redis://redis:6379
+      BACKEND_URL: http://backend:4000/api/v1
+      RTSP_BASE: rtsp://mediamtx:8554
+      VISION_TOKEN: ${VISION_TOKEN:-}
+      VISION_CONF: ${VISION_CONF:-0.45}
+      CROP_KEEP_DAYS: ${VISION_CROP_KEEP_DAYS:-60}
+    volumes:
+      - vision_crops:/data/crops
+    depends_on:
+      redis:
+        condition: service_healthy
+      mediamtx:
+        condition: service_started
+    cpus: 1
+    mem_limit: 1g
+    networks:
+      - internal
+
   nginx:
     image: nginx:alpine
     restart: unless-stopped
@@ -264,6 +291,7 @@ volumes:
   emqx_data:
   postgres_data:
   redis_data:
+  vision_crops:
 
 networks:
   internal:
