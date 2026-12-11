@@ -32,3 +32,12 @@ def test_cleanup_removes_only_old_day_folders(tmp_path):
     assert not (tmp_path / "feeder-1" / "2026-09-01").exists()
     assert (tmp_path / "feeder-1" / "2026-12-10").exists()
     assert (tmp_path / "feeder-1" / "catatan").exists()
+
+
+def test_frame_filter_matches_css_rotation():
+    from app.main import frame_filter
+
+    assert frame_filter(-90) == ("scale=1280:960,transpose=2", 960, 1280)
+    assert frame_filter(90) == ("scale=1280:960,transpose=1", 960, 1280)
+    assert frame_filter(180)[1:] == (1280, 960)
+    assert frame_filter(0) == ("scale=1280:960", 1280, 960)

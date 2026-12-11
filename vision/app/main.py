@@ -42,9 +42,25 @@ CROP_KEEP_DAYS = int(os.environ.get("CROP_KEEP_DAYS", "60"))
 MAX_CROPS = int(os.environ.get("MAX_CROPS_PER_WINDOW", "5"))
 MAX_WATCHES = int(os.environ.get("MAX_CONCURRENT_WATCHES", "2"))
 FRAME_W, FRAME_H = 1280, 960  # OV5647 firmware (4:3); ffmpeg menskalakan ke ukuran ini
+# Kamera produksi terpasang miring; web memutar -90 derajat (CSS). Vision memutar dengan
+# cara yang sama supaya YOLO dan crop dataset melihat gambar tegak. 0 kalau kamera tegak.
+ROTATE = int(os.environ.get("VISION_ROTATE", "-90"))
 MIN_INTERVAL_S = 1.0          # maksimal 1 inferensi per detik per feeder
 
 DEVICE_RE = re.compile(r"^feeder-[0-9]+$")
+
+
+def frame_filter(rotate: int, width: int = FRAME_W, height: int = FRAME_H) -> tuple[str, int, int]:
+    """Filter ffmpeg (-vf) + ukuran frame keluaran untuk rotasi tampilan (derajat, searah CSS)."""
+    rot = rotate % 360
+    scale = f"scale={width}:{height}"
+    if rot == 270:  # -90: berlawanan arah jarum jam
+        return f"{scale},transpose=2", height, width
+    if rot == 90:
+        return f"{scale},transpose=1", height, width
+    if rot == 180:
+        return f"{scale},hflip,vflip", width, height
+    return scale, width, height
 
 
 @dataclass
@@ -117,7 +133,8 @@ class Watcher:
 
     def _read_frames(self, code: str, seconds: int, result: WindowResult) -> None:
         url = f"{RTSP_BASE}/{code}"
-        frame_bytes = FRAME_W * FRAME_H * 3
+        vf, out_w, out_h = frame_filter(ROTATE)
+        frame_bytes = out_w * out_h * 3
         window_end: float | None = None
         last_infer = 0.0
         while time.monotonic() < self._deadline(code):
@@ -126,7 +143,7 @@ class Watcher:
                     "ffmpeg", "-nostdin", "-loglevel", "error",
                     "-rtsp_transport", "tcp", "-skip_frame", "nokey",
                     "-i", url,
-                    "-vf", f"scale={FRAME_W}:{FRAME_H}", "-fps_mode", "vfr",
+                    "-vf", vf, "-fps_mode", "vfr",
                     "-f", "rawvideo", "-pix_fmt", "bgr24", "-",
                 ],
                 stdout=subprocess.PIPE,
@@ -148,7 +165,7 @@ class Watcher:
                     if now - last_infer < MIN_INTERVAL_S:
                         continue
                     last_infer = now
-                    frame = np.frombuffer(buf, dtype=np.uint8).reshape(FRAME_H, FRAME_W, 3)
+                    frame = np.frombuffer(buf, dtype=np.uint8).reshape(out_h, out_w, 3)
                     with self.infer_lock:
                         boxes = self.detector.detect(frame)
                     result.add(frame, boxes, now)
