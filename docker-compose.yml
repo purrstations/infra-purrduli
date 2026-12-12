@@ -263,6 +263,7 @@ services:
       - "443:443"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/cloudflare-origin-pull-ca.pem:/etc/nginx/cloudflare-origin-pull-ca.pem:ro
       - ./nginx/web:/var/www/rotate:ro
       - ./certbot/conf:/etc/letsencrypt:ro
       - ./certbot/www:/var/www/certbot:ro
